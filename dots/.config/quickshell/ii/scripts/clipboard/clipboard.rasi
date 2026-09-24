@@ -1,0 +1,152 @@
+/**
+ * Clipboard manager theme for rofi (Material You).
+ *
+ * TEMPLATE: the `$name #` placeholders are filled from quickshell's generated
+ * material_colors.scss by cliphist-rofi.sh, which caches the result in
+ * $XDG_STATE_HOME/quickshell/user/generated/rofi/clipboard.rasi.
+ * Edit this file, not the generated one.
+ */
+
+configuration {
+    show-icons:       false;
+    display-drun:     "";
+    me-select-entry:  "MousePrimary";
+    me-accept-entry:  "MouseDPrimary";
+}
+
+* {
+    main-bg:      #$surfaceContainer #;
+    main-fg:      #$onSurface #;
+    main-br:      #$primary #;
+    dim-fg:       #$onSurfaceVariant #;
+    header-bg:    #$surfaceContainerHigh #;
+    select-bg:    #$primaryContainer #;
+    select-fg:    #$onPrimaryContainer #;
+    accent-fg:    #$primary #;
+
+    background-color: transparent;
+    text-color:       @main-fg;
+}
+
+// Main //
+window {
+    width:            34em;
+    transparency:     "real";
+    fullscreen:       false;
+    enabled:          true;
+    cursor:           "default";
+    spacing:          0em;
+    padding:          0em;
+    border:           2px;
+    border-radius:    18px;
+    border-color:     @main-br;
+    background-color: @main-bg;
+}
+
+mainbox {
+    enabled:          true;
+    spacing:          0em;
+    padding:          0.75em;
+    orientation:      vertical;
+    children:         [ "inputbar", "message", "listview" ];
+    background-color: transparent;
+}
+
+// Inputs //
+inputbar {
+    enabled:          true;
+    spacing:          0.6em;
+    padding:          0.75em 1em;
+    margin:           0em 0em 0.6em 0em;
+    border-radius:    14px;
+    background-color: @header-bg;
+    children:         [ "entry" ];
+}
+
+entry {
+    enabled:            true;
+    padding:            0em;
+    text-color:         @main-fg;
+    placeholder-color:  @dim-fg;
+    background-color:   transparent;
+    vertical-align:     0.5;
+    cursor:             text;
+}
+
+// Message (used for errors / hints) //
+message {
+    enabled:          true;
+    padding:          0.5em 1em;
+    margin:           0em 0em 0.5em 0em;
+    border-radius:    14px;
+    background-color: @header-bg;
+}
+
+textbox {
+    text-color:       @dim-fg;
+    background-color: transparent;
+    vertical-align:   0.5;
+}
+
+// Lists //
+listview {
+    enabled:          true;
+    padding:          0em;
+    spacing:          0.15em;
+    columns:          1;
+    lines:            9;
+    cycle:            true;
+    dynamic:          true;
+    fixed-height:     false;
+    fixed-columns:    true;
+    scrollbar:        true;
+    cursor:           "default";
+    background-color: transparent;
+    text-color:       @main-fg;
+}
+
+scrollbar {
+    width:            0.25em;
+    handle-width:     0.25em;
+    handle-color:     @main-br;
+    border-radius:    10px;
+    background-color: @header-bg;
+    margin:           0em 0em 0em 0.4em;
+}
+
+// Elements //
+element {
+    enabled:          true;
+    padding:          0.55em 0.85em;
+    border-radius:    12px;
+    cursor:           pointer;
+    background-color: transparent;
+    text-color:       @main-fg;
+}
+
+element normal.normal,
+element alternate.normal {
+    background-color: transparent;
+    text-color:       @main-fg;
+}
+
+element selected.normal,
+element selected.active,
+element selected.urgent {
+    background-color: @select-bg;
+    text-color:       @select-fg;
+}
+
+element normal.active,
+element alternate.active {
+    background-color: transparent;
+    text-color:       @accent-fg;
+}
+
+element-text {
+    vertical-align:   0.5;
+    horizontal-align: 0.0;
+    cursor:           inherit;
+    background-color: transparent;
+    text-color:       inherit;
+}

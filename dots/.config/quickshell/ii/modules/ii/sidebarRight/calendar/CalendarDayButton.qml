@@ -15,7 +15,6 @@ RippleButton {
     implicitHeight: 38;
 
     toggled: (isToday == 1)
-    buttonRadius: Appearance.rounding.small
     
     contentItem: StyledText {
         anchors.fill: parent

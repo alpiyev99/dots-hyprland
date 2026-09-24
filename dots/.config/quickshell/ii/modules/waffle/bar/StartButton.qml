@@ -48,7 +48,7 @@ AppButton {
             {
                 text: Translation.tr("Settings"),
                 action: () => {
-                    Quickshell.execDetached(["qs", "-p", Quickshell.shellPath("settings.qml")]);
+                    Quickshell.execDetached(["bash", Quickshell.shellPath("scripts/launch_settings.sh"), Quickshell.shellPath("settings.qml")]);
                 }
             },
             {

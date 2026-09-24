@@ -5,6 +5,7 @@ import qs.modules.common
 import qs
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Notifications
 
@@ -167,6 +168,18 @@ Singleton {
                 "time": Date.now(),
             });
 			root.list = [...root.list, newNotifObject];
+            // The sidebar instantiates every notification: keep the history bounded
+            const maxHistory = Config?.options.notifications.maxHistory ?? 100;
+            if (root.list.length > maxHistory) {
+                const trimmed = root.list.slice(0, root.list.length - maxHistory);
+                root.list = root.list.slice(-maxHistory);
+                // Close the trimmed ones on the server too: a sender waiting for an action
+                // (notify-send -A) would otherwise wait for a notification that no longer exists
+                trimmed.forEach((notif) => {
+                    const tracked = notifServer.trackedNotifications.values.find((n) => n.id + root.idOffset === notif.notificationId);
+                    if (tracked) tracked.dismiss();
+                });
+            }
 
             // Popup
             if (!root.popupInhibited) {
@@ -174,7 +187,7 @@ Singleton {
                 if (notification.expireTimeout != 0) {
                     newNotifObject.timer = notifTimerComponent.createObject(root, {
                         "notificationId": newNotifObject.notificationId,
-                        "interval": notification.expireTimeout < 0 ? (Config?.options.notifications.timeout ?? 7000) : notification.expireTimeout,
+                        "interval": notification.expireTimeout < 0 ? (Config?.options.notifications.timeout ?? 15000) : notification.expireTimeout,
                     });
                 }
                 root.unread++;
@@ -217,7 +230,13 @@ Singleton {
     function cancelTimeout(id) {
         const index = root.list.findIndex((notif) => notif.notificationId === id);
         if (root.list[index] != null)
-            root.list[index].timer.stop();
+            root.list[index].timer?.stop();
+    }
+
+    function restartTimeout(id) {
+        const index = root.list.findIndex((notif) => notif.notificationId === id);
+        if (root.list[index] != null)
+            root.list[index].timer?.restart();
     }
 
     function timeoutNotification(id) {
@@ -236,6 +255,15 @@ Singleton {
         });
     }
 
+    // Clicking a notification invokes its "default" action, which the sender does not show as a button
+    // (freedesktop spec: "default" means the whole notification is the button). Returns whether it had one.
+    function invokeDefaultAction(id) {
+        const notif = root.list.find((notif) => notif.notificationId === id);
+        if (!notif || !notif.actions.some((action) => action.identifier === "default")) return false;
+        attemptInvokeAction(id, "default");
+        return true;
+    }
+
     function attemptInvokeAction(id, notifIdentifier) {
         console.log("[Notifications] Attempting to invoke action with identifier: " + notifIdentifier + " for notification ID: " + id);
         const notifServerIndex = notifServer.trackedNotifications.values.findIndex((notif) => notif.id + root.idOffset === id);
@@ -244,12 +272,45 @@ Singleton {
             const notifServerNotif = notifServer.trackedNotifications.values[notifServerIndex];
             const action = notifServerNotif.actions.find((action) => action.identifier === notifIdentifier);
             // console.log("Action found: " + JSON.stringify(action));
+            root.expectActivation(notifServerNotif);
             action.invoke()
         } 
         else {
             console.log("Notification not found in server: " + id)
         }
         root.discardNotification(id);
+    }
+
+    // A sender answers an invoked action by asking to activate its window (a browser first switches to
+    // the tab the notification came from). focus_on_activate is off, so Hyprland only marks that window
+    // urgent: for a moment after the click, follow the sender's urgent window to whatever workspace it is on.
+    readonly property int activationWindowMs: 3000
+    property var pendingActivation: null // { names: [lowercase app ids], until: ms since epoch }
+
+    function expectActivation(notification) {
+        const names = [notification.desktopEntry, notification.appName]
+            .filter((name) => name?.length > 0)
+            .map((name) => name.toLowerCase());
+        root.pendingActivation = names.length > 0 ? { names: names, until: Date.now() + root.activationWindowMs } : null;
+    }
+
+    Connections {
+        target: Hyprland
+        enabled: root.pendingActivation !== null
+
+        function onRawEvent(event) {
+            if (event.name !== "urgent") return;
+            const pending = root.pendingActivation;
+            if (!pending || Date.now() > pending.until) {
+                root.pendingActivation = null;
+                return;
+            }
+            const address = `0x${event.data}`;
+            const windowClass = (HyprlandData.windowByAddress[address]?.class ?? "").toLowerCase();
+            if (!windowClass || !pending.names.some((name) => name === windowClass || name.endsWith(`.${windowClass}`))) return;
+            root.pendingActivation = null;
+            Hyprland.dispatch(`hl.dsp.focus({ window = "address:${address}" })`);
+        }
     }
 
     function triggerListChange() {

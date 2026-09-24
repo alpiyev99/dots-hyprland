@@ -97,7 +97,7 @@ Scope {
                         if (!Config.options.sidebar.cornerOpen.valueScroll)
                             return;
                         if (cornerWidget.isLeft)
-                            Brightness.decreaseBrightness()
+                            Brightness.decreaseBrightness(cornerPanelWindow.brightnessMonitor)
                         else {
                             const currentVolume = Audio.value;
                             const step = currentVolume < 0.1 ? 0.01 : 0.02 || 0.2;
@@ -108,7 +108,7 @@ Scope {
                         if (!Config.options.sidebar.cornerOpen.valueScroll)
                             return;
                         if (cornerWidget.isLeft)
-                            Brightness.increaseBrightness()
+                            Brightness.increaseBrightness(cornerPanelWindow.brightnessMonitor)
                         else {
                             const currentVolume = Audio.value;
                             const step = currentVolume < 0.1 ? 0.01 : 0.02 || 0.2;
@@ -143,9 +143,10 @@ Scope {
             id: monitorScope
             required property var modelData
             property HyprlandMonitor monitor: Hyprland.monitorFor(modelData)
+            readonly property string monitorName: monitor?.name ?? ""
 
             // Hide when fullscreen
-            property list<HyprlandWorkspace> workspacesForMonitor: Hyprland.workspaces.values.filter(workspace => workspace.monitor && workspace.monitor.name == monitor.name)
+            property list<HyprlandWorkspace> workspacesForMonitor: Hyprland.workspaces.values.filter(workspace => monitorName !== "" && workspace.monitor && workspace.monitor.name == monitorName)
             property var activeWorkspaceWithFullscreen: workspacesForMonitor.filter(workspace => ((workspace.toplevels.values.filter(window => window.wayland?.fullscreen)[0] != undefined) && workspace.active))[0]
             property bool fullscreen: activeWorkspaceWithFullscreen != undefined
 

@@ -19,7 +19,6 @@ Scope { // Scope
         baseHeight: 40
         clickedWidth: baseWidth
         clickedHeight: baseHeight + 10
-        buttonRadius: Appearance.rounding.normal
     }
 
     Loader {

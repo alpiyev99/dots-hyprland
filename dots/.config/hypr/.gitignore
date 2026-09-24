@@ -1,0 +1,5 @@
+# Per-machine state, not tracked
+/host
+/monitors.lua
+/workspaces.lua
+/hypr-wssync-plugin/build/

@@ -16,6 +16,11 @@ Singleton {
     property bool sloppySearch: Config.options?.search.sloppy ?? false
     property real scoreThreshold: 0.2
     property list<string> entries: []
+    // Текущее содержимое буфера по данным cliphist (первая запись списка, без префикса id).
+    // Использовать вместо Quickshell.clipboardText в биндингах: чтение clipboardText под
+    // Wayland — синхронный pipe-read в главном потоке (QWaylandDataOffer, таймаут ~1с на
+    // mime-тип у молчащего владельца) и переоценивается на каждое изменение буфера.
+    readonly property string currentEntryText: entries.length > 0 ? StringUtils.cleanCliphistEntry(entries[0]) : ""
     readonly property var preparedEntries: entries.map(a => ({
         name: Fuzzy.prepare(`${a.replace(/^\s*\S+\s+/, "")}`),
         entry: a

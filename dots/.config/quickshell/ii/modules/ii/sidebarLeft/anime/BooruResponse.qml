@@ -254,7 +254,6 @@ Rectangle {
                 tagInputField.accept()
             }
 
-            buttonRadius: Appearance.rounding.small
             colBackground: Appearance.colors.colSurfaceContainerHighest
             colBackgroundHover: Appearance.colors.colSurfaceContainerHighestHover
             colRipple: Appearance.colors.colSurfaceContainerHighestActive            

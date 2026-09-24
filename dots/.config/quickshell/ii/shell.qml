@@ -24,7 +24,8 @@ ShellRoot {
 
     Component.onCompleted: {
         MaterialThemeLoader.reapplyTheme()
-        Hyprsunset.load()
+        // Workaround: don't auto-start hyprsunset on session start.
+        // It can still be started manually from the UI if needed.
         FirstRunExperience.load()
         ConflictKiller.load()
         Cliphist.refresh()
@@ -74,4 +75,3 @@ ShellRoot {
         onPressed: root.cyclePanelFamily()
     }
 }
-

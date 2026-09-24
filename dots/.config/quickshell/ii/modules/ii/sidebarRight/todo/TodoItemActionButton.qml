@@ -16,7 +16,6 @@ RippleButton {
         }
     }
 
-    buttonRadius: Appearance.rounding.small
 
     contentItem: StyledText {
         text: buttonText

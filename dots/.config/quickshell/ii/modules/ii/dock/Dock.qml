@@ -109,7 +109,6 @@ Scope { // Scope
                                     baseHeight: 35
                                     clickedWidth: baseWidth
                                     clickedHeight: baseHeight + 20
-                                    buttonRadius: Appearance.rounding.normal
                                     toggled: root.pinned
                                     onClicked: root.pinned = !root.pinned
                                     contentItem: MaterialSymbol {

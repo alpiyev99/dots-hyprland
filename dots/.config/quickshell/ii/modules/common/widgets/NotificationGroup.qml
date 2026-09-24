@@ -46,7 +46,7 @@ MouseArea { // Notification group area
             Notifications.cancelTimeout(notif.notificationId);
         });
         else root.notifications.forEach(notif => {
-            Notifications.timeoutNotification(notif.notificationId);
+            Notifications.restartTimeout(notif.notificationId);
         });
     }
 
@@ -84,6 +84,7 @@ MouseArea { // Notification group area
         interactive: !expanded
         automaticallyReset: false
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        property bool swiped: false // The release that precedes this click ended a swipe
 
         onPressed: {
             if (mouse.button === Qt.RightButton) 
@@ -93,6 +94,9 @@ MouseArea { // Notification group area
         onClicked: (mouse) => {
             if (mouse.button === Qt.MiddleButton) 
                 root.destroyWithAnimation();
+            else if (mouse.button === Qt.LeftButton && !swiped && !root.expanded && root.notificationCount > 0)
+                // Collapsed group shows its newest notification: open that one
+                Notifications.invokeDefaultAction(root.notifications[root.notificationCount - 1].notificationId);
         }
 
         onDraggingChanged: () => {
@@ -106,6 +110,7 @@ MouseArea { // Notification group area
         }
 
         onDragReleased: (diffX, diffY) => {
+            swiped = Math.abs(diffX) > 8 || Math.abs(diffY) > 8;
             if (Math.abs(diffX) > root.dragConfirmThreshold)
                 root.destroyWithAnimation(diffX < 0);
             else 
@@ -121,7 +126,7 @@ MouseArea { // Notification group area
         id: background
         anchors.left: parent.left
         width: parent.width
-        color: popup ? Appearance.colors.colBackgroundSurfaceContainer : Appearance.colors.colLayer2
+        color: popup ? Appearance.m3colors.m3surfaceContainer : Appearance.colors.colLayer2 // Opaque popup: text stays readable over any wallpaper
         radius: Appearance.rounding.normal
         anchors.leftMargin: root.xOffset
 
@@ -197,7 +202,7 @@ MouseArea { // Notification group area
                                 topRow.fontSize :
                                 Appearance.font.pixelSize.small
                             color: topRow.showAppName ?
-                                Appearance.colors.colSubtext :
+                                Appearance.m3colors.m3onSurfaceVariant :
                                 Appearance.colors.colOnLayer2
                         }
                         StyledText {
@@ -207,7 +212,7 @@ MouseArea { // Notification group area
                             horizontalAlignment: Text.AlignLeft
                             text: NotificationUtils.getFriendlyNotifTimeString(notificationGroup?.time)
                             font.pixelSize: topRow.fontSize
-                            color: Appearance.colors.colSubtext
+                            color: Appearance.m3colors.m3onSurfaceVariant
                         }
                     }
                     NotificationGroupExpandButton {

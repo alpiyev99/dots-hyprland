@@ -1,0 +1,32 @@
+// Zed keymap
+//
+// For information on binding keys, see the Zed
+// documentation: https://zed.dev/docs/key-bindings
+[
+  {
+    "context": "Editor",
+    "bindings": {
+      "super-backspace": "editor::DeleteLine"
+    }
+  },
+  // Терминал: Ctrl+C по умолчанию уходит в шелл как ^C (чтобы dx serve и
+  // другие TUI можно было прерывать). Копирование Ctrl+C — только когда есть
+  // выделение текста (поведение Alacritty/Kitty/GNOME Terminal).
+  // Ctrl+V — paste. Дубликаты на ЙЦУКЕН: физ. C = «с», физ. V = «м».
+  {
+    "context": "Terminal",
+    "bindings": {
+      "ctrl-c": ["terminal::SendKeystroke", "ctrl-c"],
+      "ctrl-с": ["terminal::SendKeystroke", "ctrl-c"],
+      "ctrl-v": "terminal::Paste",
+      "ctrl-м": "terminal::Paste"
+    }
+  },
+  {
+    "context": "Terminal && selection",
+    "bindings": {
+      "ctrl-c": "terminal::Copy",
+      "ctrl-с": "terminal::Copy"
+    }
+  }
+]

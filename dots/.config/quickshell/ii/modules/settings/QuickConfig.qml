@@ -90,7 +90,6 @@ ContentPage {
                     enabled: !randomWallProc.running
                     visible: Config.options.policies.weeb === 1
                     Layout.fillWidth: true
-                    buttonRadius: Appearance.rounding.small
                     materialIcon: "ifl"
                     mainText: randomWallProc.running ? Translation.tr("Be patient...") : Translation.tr("Random: Konachan")
                     onClicked: {
@@ -105,7 +104,6 @@ ContentPage {
                     enabled: !randomWallProc.running
                     visible: Config.options.policies.weeb === 1
                     Layout.fillWidth: true
-                    buttonRadius: Appearance.rounding.small
                     materialIcon: "ifl"
                     mainText: randomWallProc.running ? Translation.tr("Be patient...") : Translation.tr("Random: osu! seasonal")
                     onClicked: {
@@ -335,7 +333,6 @@ ContentPage {
             id: copyPathButton
             property bool justCopied: false
             Layout.fillWidth: false
-            buttonRadius: Appearance.rounding.small
             materialIcon: justCopied ? "check" : "content_copy"
             mainText: justCopied ? Translation.tr("Path copied") : Translation.tr("Copy path")
             onClicked: {

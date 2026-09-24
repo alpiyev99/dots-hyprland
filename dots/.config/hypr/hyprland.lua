@@ -32,7 +32,12 @@ if is_file_exists(HOME .. "/.config/hypr/custom/keybinds.lua") then
     require("custom.keybinds")
 end
 
--- nwg-displays support --
+-- Machine profile: ~/.config/hypr/host -> hosts/<name> (./setup install-host <name>) --
+if is_file_exists(HOME .. "/.config/hypr/host/init.lua") then
+    require("host")
+end
+
+-- nwg-displays support (local, not in git; overrides the host profile) --
 if is_file_exists(HOME .. "/.config/hypr/workspaces.lua") then
     require("workspaces")
 end

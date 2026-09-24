@@ -13,8 +13,8 @@ Button {
     id: root
     property bool toggled
     property string buttonText
-    property real buttonRadius: Appearance?.rounding?.small ?? 8
-    property real buttonRadiusPressed: Appearance?.rounding?.small ?? 6
+    property real buttonRadius: Math.min(baseWidth, baseHeight) * (Appearance?.rounding?.proportionalFactor ?? 0.4)
+    property real buttonRadiusPressed: buttonRadius * 0.75
     property var downAction // When left clicking (down)
     property var releaseAction // When left clicking (release)
     property var altAction // When right clicking

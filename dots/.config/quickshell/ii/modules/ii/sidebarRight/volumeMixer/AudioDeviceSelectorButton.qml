@@ -9,7 +9,6 @@ RippleButton {
     id: button
     required property bool input
 
-    buttonRadius: Appearance.rounding.small
     colBackground: Appearance.colors.colLayer2
     colBackgroundHover: Appearance.colors.colLayer2Hover
     colRipple: Appearance.colors.colLayer2Active

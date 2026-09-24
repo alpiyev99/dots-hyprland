@@ -1,0 +1,250 @@
+#!/usr/bin/env bash
+# Hyprland desk of a Claude Code session. custom/agent_workspaces.lua sends every window the session
+# opens to its desk (one slot of the hyprwssync grid: a workspace on each monitor) and keeps the desks
+# in $XDG_RUNTIME_DIR/hypr/<instance>/agent-workspaces.
+#
+# usage: agent-ws [status] [--json]   desk and windows of this session
+#        agent-ws show                switch the view to the desk
+#        agent-ws browser             point the shared agents' browser at this session's desk
+#        agent-ws reserve             reserve the desk now, before the first window
+#        agent-ws release             give the desk back
+#        agent-ws hook session-start|session-end
+#                                     Claude Code hooks: JSON on stdin, hook output on stdout
+#   --pid PID   a Claude Code process other than $CLAUDE_PID
+set -u
+
+CMD=status
+EVENT=""
+JSON=0
+PID=${CLAUDE_PID:-}
+while [ $# -gt 0 ]; do
+    case $1 in
+        status | show | reserve | release | terminal | focus | browser) CMD=$1 ;;
+        hook) CMD=hook EVENT=${2:-}; shift ;;
+        --json) JSON=1 ;;
+        --pid) PID=${2:-}; shift ;;
+        *) echo "agent-ws: неизвестный аргумент: $1" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+STATE=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hypr/${HYPRLAND_INSTANCE_SIGNATURE:-}/agent-workspaces
+TERMINALS=$STATE-terminals # "pid:<pid> <window address>": the terminal window of each session, seen at its start
+MODULE="require('custom.agent_workspaces')"
+
+die() {
+    echo "agent-ws: $*" >&2
+    exit 1
+}
+
+slot_of_pid() {
+    [ -f "$STATE" ] && awk -v k="pid:$PID" '$1 == k { print $2 }' "$STATE"
+}
+
+reserve() {
+    hyprctl eval "$MODULE.reserve($PID)" >/dev/null 2>&1 || return 1
+    local slot
+    slot=$(slot_of_pid)
+    [ -n "$slot" ] && echo "$slot"
+}
+
+# desk <slot>: JSON with the desk's workspace on every synced monitor and the session's windows.
+desk() {
+    local monitors clients mine
+    monitors=$(hyprctl monitors -j) || return 1
+    clients=$(hyprctl clients -j) || return 1
+    mine=$(jq -r '.[].pid' <<<"$clients" | sort -u | while read -r p; do
+        tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null | grep -qx "CLAUDE_PID=$PID" && echo "$p"
+    done | jq -s .)
+    # The state file does the decoding (custom/agent_workspaces.lua): the header says how a slot
+    # becomes a workspace id on a monitor (index * monitor_span + slot), the line of the desk
+    # carries its x, y and z.
+    local xyz
+    xyz=$(awk -v s="$1" '$2 == s && NF >= 8 { print $6, $7, $8; exit }' "$STATE")
+    jq -n --arg header "$(head -n1 "$STATE")" --argjson slot "$1" --argjson pid "$PID" \
+        --arg xyz "${xyz:-0 0 0}" \
+        --argjson monitors "$monitors" --argjson clients "$clients" --argjson mine "$mine" '
+        ($header | [scan("(\\w+)=(\\S+)")] | map({key: .[0], value: .[1]}) | from_entries) as $h
+        | ($xyz | split(" ") | map(tonumber)) as $d
+        | ($h.monitors | split(",") | map(split("=") | {key: .[0], value: (.[1] | tonumber)}) | from_entries) as $index
+        | [$monitors[] | select($index[.name] != null)
+            | ($index[.name] * ($h.monitor_span | tonumber) + $slot) as $w
+            | {monitor: .name, workspace: $w, visible: (.activeWorkspace.id == $w), focused}] as $ws
+        | {pid: $pid, slot: $slot, x: $d[0], y: $d[1], z: $d[2], workspaces: $ws,
+           windows: [$clients[] | .pid as $p | .workspace.id as $w
+               | select(any($mine[]; . == $p) or any($ws[]; .workspace == $w))
+               | {class, title, workspace: $w, mine: any($mine[]; . == $p),
+                  on_desk: any($ws[]; .workspace == $w)}]}'
+}
+
+# terminal [slot]: the session's terminal window: a window of an ancestor process of $PID.
+# A terminal process with several windows (kitty single instance, Zed): the one in the grid cell of
+# the desk (the desk was reserved under the terminal), then the most recently focused one.
+ancestors() {
+    local list="" p=$PID
+    for _ in $(seq 64); do
+        p=$(sed 's/^.*) //' "/proc/$p/stat" 2>/dev/null | awk '{ print $2 }')
+        [[ $p =~ ^[0-9]+$ ]] && [ "$p" -gt 1 ] || break
+        list="$list $p"
+    done
+    echo "$list"
+}
+
+terminal() {
+    local ancestors
+    ancestors=$(ancestors)
+    [ -n "$ancestors" ] || return 1
+    local clients monitors known
+    clients=$(hyprctl clients -j) || return 1
+    # The window that was active when the session started, as long as it still exists.
+    known=$([ -f "$TERMINALS" ] && awk -v k="pid:$PID" '$1 == k { print $2 }' "$TERMINALS")
+    if [ -n "$known" ] && jq -e --arg a "$known" 'any(.[]; .address == $a and .mapped)' <<<"$clients" >/dev/null; then
+        echo "$known"
+        return 0
+    fi
+    monitors=$(hyprctl monitors -j) || return 1
+    jq -r --argjson anc "$(jq -s . <<<"${ancestors// /$'\n'}")" --argjson slot "${1:-0}" \
+        --arg header "$([ -f "$STATE" ] && head -n1 "$STATE")" --argjson monitors "$monitors" '
+        [.[] | select(.mapped and (.pid as $p | any($anc[]; . == $p)))] as $all
+        | ($header | [scan("(\\w+)=(\\S+)")] | map({key: .[0], value: .[1]}) | from_entries) as $h
+        | ($monitors | map({key: (.id | tostring), value: .name}) | from_entries) as $mon
+        # The same column of desks: x and y of the workspace match those of the slot. In the id
+        # (custom/desk_coords.lua) the bits of x are at 3i, those of y at 3i+1; jq has no bit
+        # operators, hence the arithmetic.
+        | def bit(n; k): ((n / pow(2; k)) | floor) % 2;
+          def column(m): [range(0; 9) as $i | bit(m; 3 * $i), bit(m; 3 * $i + 1)];
+        (if $slot > 0 and $h.monitor_span != null then
+            ($h.monitor_span | tonumber) as $span
+            | ($h.monitors | split(",") | length) as $count
+            | column($slot - 1) as $col
+            | [$all[] | select(.workspace.id > 0 and .workspace.id <= $count * $span
+                and column((.workspace.id - 1) % $span) == $col)]
+          else [] end) as $same
+        | (if ($same | length) > 0 then $same else $all end)
+        | sort_by(.focusHistoryID) | .[0].address // empty' <<<"$clients"
+}
+
+# remember_terminal: the active window, if it belongs to an ancestor of the session (the terminal
+# the user started Claude Code in), so that `terminal` finds it even after it moves.
+remember_terminal() {
+    local addr anc
+    anc=$(ancestors)
+    addr=$(hyprctl activewindow -j 2>/dev/null | jq -r --argjson anc "$(jq -s . <<<"${anc// /$'\n'}")" \
+        'select(.pid as $p | any($anc[]; . == $p)) | .address // empty')
+    [ -n "$addr" ] || return 0
+    forget_terminal
+    echo "pid:$PID $addr" >>"$TERMINALS"
+}
+
+forget_terminal() {
+    [ -f "$TERMINALS" ] || return 0
+    awk -v k="pid:$PID" '$1 != k' "$TERMINALS" >"$TERMINALS.tmp" && mv "$TERMINALS.tmp" "$TERMINALS"
+}
+
+# focus_tab <address>: the session's tab inside the focused terminal window, where the terminal
+# can tell them apart: Zed with `zed --focus-terminal` (our fork, ~/zed), kitty by the pid of the
+# shell (an ancestor of the session) through remote control.
+# Reports on stderr what it did; a failure there is not fatal, the window is focused anyway.
+focus_tab() {
+    local p class
+    class=$(hyprctl clients -j | jq -r --arg a "$1" '.[] | select(.address == $a) | .class')
+    case $class in
+        dev.zed.Zed)
+            if zed --focus-terminal "$PID" >/dev/null; then
+                echo "agent-ws: вкладка Zed сессии $PID активирована" >&2
+            else
+                echo "agent-ws: zed --focus-terminal $PID не сработал (Zed старый или вкладка не найдена)" >&2
+            fi
+            ;;
+        kitty)
+            for p in $(ancestors); do
+                if kitten @ --to unix:@next-kitty-shortcuts focus-window --match "pid:$p" >/dev/null 2>&1; then
+                    echo "agent-ws: окно kitty с shell $p активировано" >&2
+                    return 0
+                fi
+            done
+            echo "agent-ws: kitty не нашёл окно по предкам сессии $PID" >&2
+            ;;
+        *) echo "agent-ws: терминал $class: вкладки не переключаются" >&2 ;;
+    esac
+    return 0
+}
+
+if [ "$CMD" = hook ]; then
+    input=$(cat)
+    [[ $PID =~ ^[0-9]+$ ]] && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || exit 0
+    case $EVENT in
+        session-start)
+            remember_terminal
+            slot=$(reserve) || exit 0
+            desk "$slot" | jq '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: (
+                "Рабочий стол Hyprland этой сессии (слоем ниже её терминала по оси z): "
+                + ([.workspaces[] | "workspace \(.workspace) на \(.monitor)"] | join(", "))
+                + " (стол x=\(.x), y=\(.y), слой z=\(.z)). Все окна, которые открывают процессы этой сессии, "
+                + "Hyprland сам переносит туда без фокуса, пользователь остаётся на своём столе. "
+                + "`agent-ws` показывает стол и окна сессии, `agent-ws show` переключает пользователя "
+                + "на этот стол (только по его просьбе).")}}'
+            ;;
+        session-end)
+            # /clear and /resume keep the same Claude Code process, and with it the desk.
+            case $(jq -r '.reason // ""' <<<"$input" 2>/dev/null) in
+                clear | resume) ;;
+                *)
+                    forget_terminal
+                    hyprctl eval "$MODULE.release($PID)" >/dev/null 2>&1
+                    ;;
+            esac
+            ;;
+    esac
+    exit 0
+fi
+
+[[ $PID =~ ^[0-9]+$ ]] || die "не задан CLAUDE_PID: запустите внутри сессии Claude Code или передайте --pid"
+[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || die "не в сессии Hyprland"
+
+case $CMD in
+    reserve) reserve >/dev/null || die "не удалось зарезервировать стол (модуль agent_workspaces не загружен?)" ;;
+    browser)
+        # Called from the PreToolUse hook of the Playwright tools, before the window exists.
+        hyprctl eval "$MODULE.attach('agent-browser', $PID)" >/dev/null || die "hyprctl eval не сработал"
+        exit 0
+        ;;
+    release)
+        hyprctl eval "$MODULE.release($PID)" >/dev/null || die "hyprctl eval не сработал"
+        exit 0
+        ;;
+    terminal | focus)
+        addr=$(terminal "$(slot_of_pid)")
+        [ -n "$addr" ] || die "окно терминала сессии $PID не найдено"
+        if [ "$CMD" = focus ]; then
+            hyprctl dispatch "hl.dsp.focus({ window = 'address:$addr' })" >/dev/null || die "hyprctl dispatch не сработал"
+            focus_tab "$addr"
+        fi
+        echo "$addr"
+        exit 0
+        ;;
+esac
+
+slot=$(slot_of_pid)
+[ -n "$slot" ] || die "у сессии $PID нет стола (agent-ws reserve зарезервирует)"
+json=$(desk "$slot") || die "hyprctl недоступен"
+
+case $CMD in
+    show)
+        ws=$(jq -r '((.workspaces | map(select(.focused))) + .workspaces)[0].workspace // empty' <<<"$json")
+        [ -n "$ws" ] || die "ни один монитор стола не подключён"
+        hyprctl dispatch "hl.dsp.focus({ workspace = $ws })" >/dev/null
+        echo "workspace $ws"
+        ;;
+    *)
+        if [ "$JSON" = 1 ]; then
+            echo "$json"
+        else
+            jq -r '"Стол сессии Claude Code (CLAUDE_PID=\(.pid)): x=\(.x), y=\(.y), слой z=\(.z)",
+                (.workspaces[] | "  \(.monitor): workspace \(.workspace)\(if .visible then " (на экране)" else "" end)"),
+                (if (.windows | length) == 0 then "Окон нет"
+                 else "Окна:", (.windows[] | "  \(.class) | \(.title) | workspace \(.workspace)\(if .on_desk then "" else " (вне стола)" end)")
+                 end)' <<<"$json"
+        fi
+        ;;
+esac

@@ -27,23 +27,26 @@ Singleton {
         return monitors.find(m => m.screen === screen);
     }
 
-    function increaseBrightness(): void {
+    function focusedMonitor(): var {
+        const focusedName = Hyprland.focusedMonitor.name;
+        return monitors.find(m => focusedName === m.screen.name);
+    }
+
+    function increaseBrightness(targetMonitor): void {
         // if gamma is not yet 100, first increase gamma
         if (Hyprsunset.gamma !== 100) {
             Hyprsunset.setGamma(Hyprsunset.gamma + 5);
             return;
         }
 
-        const focusedName = Hyprland.focusedMonitor.name;
-        const monitor = monitors.find(m => focusedName === m.screen.name);
+        const monitor = targetMonitor ?? root.focusedMonitor();
         if (monitor)
             monitor.setBrightness(monitor.brightness + 0.05);
     }
 
-    function decreaseBrightness(): void {
-        const focusedName = Hyprland.focusedMonitor.name;
-        const monitor = monitors.find(m => focusedName === m.screen.name);
-        if (monitor && monitor.brightness > 0) 
+    function decreaseBrightness(targetMonitor): void {
+        const monitor = targetMonitor ?? root.focusedMonitor();
+        if (monitor && monitor.brightness > 0)
             monitor.setBrightness(monitor.brightness - 0.05);
         // if brightness is 0, then decrease gamma
         else {

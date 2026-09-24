@@ -8,6 +8,13 @@ import qs.modules.common
 
 /**
  * Exposes the active Hyprland Xkb keyboard layout name and code for indicators.
+ *
+ * Hyprland keeps a separate xkb group per keyboard device, and `activelayout` events are
+ * emitted by every device (including virtual ones: ydotoold, rustdesk, input-remapper),
+ * prefixed with the device name. Devices can easily sit in different groups, so only the
+ * keyboard Hyprland reports as `main` (the last used one, i.e. the one you actually type
+ * with) may drive the indicator. `main` also moves between devices without any event,
+ * hence the re-sync below.
  */
 Singleton {
     id: root
@@ -18,7 +25,48 @@ Singleton {
     property string currentLayoutCode: ""
     // For the service
     property var baseLayoutFilePath: "/usr/share/X11/xkb/rules/base.lst"
-    property bool needsLayoutRefresh: false
+    // Keyboard Hyprland currently considers active; events from other devices are ignored
+    property string mainKeyboardName: ""
+    // Layout index of that keyboard, used as a fallback when base.lst has no matching description
+    property int currentLayoutIndex: -1
+
+    function setLayoutName(layoutName) {
+        if (!layoutName || layoutName === root.currentLayoutName)
+            return;
+        root.currentLayoutName = layoutName;
+
+        // Update layout for on-screen keyboard (osk)
+        if (Config.options?.osk)
+            Config.options.osk.layout = layoutName.split(" (")[0];
+    }
+
+    // Re-read which keyboard is active and what it is set to.
+    // Debounced, because `switchxkblayout all` emits one event per device.
+    function refreshLayouts() {
+        refreshTimer.restart();
+    }
+
+    Timer {
+        id: refreshTimer
+        interval: 120
+        repeat: false
+        onTriggered: {
+            if (fetchLayoutsProc.running) {
+                refreshTimer.restart();
+                return;
+            }
+            fetchLayoutsProc.running = true;
+        }
+    }
+
+    // Keyboards can appear (input-remapper, rustdesk, a freshly plugged one) and become the
+    // active device without emitting anything, so re-check while an indicator is on screen.
+    Timer {
+        interval: 10000
+        repeat: true
+        running: root.layoutCodes.length > 1
+        onTriggered: root.refreshLayouts()
+    }
 
     // Update the layout code according to the layout name (Hyprland gives the name not the code)
     onCurrentLayoutNameChanged: root.updateLayoutCode()
@@ -62,9 +110,14 @@ Singleton {
                         root.currentLayoutCode = complexLayout;
                         return true;
                     }
-                    
+
                     return false;
                 });
+                // Unknown description: fall back to the code Hyprland itself reports,
+                // so the indicator never keeps showing the previous layout.
+                if (!foundLine && root.currentLayoutIndex >= 0 && root.currentLayoutIndex < root.layoutCodes.length) {
+                    root.currentLayoutCode = root.layoutCodes[root.currentLayoutIndex];
+                }
                 // console.log("[HyprlandXkb] Found line:", foundLine);
                 // console.log("[HyprlandXkb] Layout:", root.currentLayoutName, "| Code:", root.currentLayoutCode);
                 // console.log("[HyprlandXkb] Cached layout codes:", JSON.stringify(root.cachedLayoutCodes, null, 2));
@@ -72,7 +125,7 @@ Singleton {
         }
     }
 
-    // Find out available layouts and current active layout. Should only be necessary on init
+    // Find out available layouts, the active keyboard and its current layout
     Process {
         id: fetchLayoutsProc
         running: true
@@ -81,12 +134,27 @@ Singleton {
         stdout: StdioCollector {
             id: devicesCollector
             onStreamFinished: {
-                const parsedOutput = JSON.parse(devicesCollector.text);
-                const hyprlandKeyboard = parsedOutput["keyboards"].find(kb => kb.main === true);
-                root.layoutCodes = hyprlandKeyboard["layout"].split(",");
-                root.currentLayoutName = hyprlandKeyboard["active_keymap"];
+                let parsedOutput;
+                try {
+                    parsedOutput = JSON.parse(devicesCollector.text);
+                } catch (e) {
+                    console.log("[HyprlandXkb] Could not parse hyprctl devices output:", e);
+                    return;
+                }
+                const keyboards = parsedOutput?.keyboards ?? [];
+                if (keyboards.length === 0)
+                    return;
+
+                // `main` is the keyboard Hyprland routes input from; it can be missing right
+                // after startup, in which case any keyboard is a better guess than nothing.
+                const hyprlandKeyboard = keyboards.find(kb => kb.main === true) ?? keyboards[0];
+                root.mainKeyboardName = hyprlandKeyboard.name ?? "";
+                root.layoutCodes = (hyprlandKeyboard.layout ?? "").split(",").map(code => code.trim()).filter(code => code.length > 0);
+                root.currentLayoutIndex = hyprlandKeyboard.active_layout_index ?? -1;
+                root.setLayoutName(hyprlandKeyboard.active_keymap);
                 // console.log("[HyprlandXkb] Fetched | Layouts (multiple: " + (root.layoutCodes.length > 1) + "): "
-                //     + root.layoutCodes.join(", ") + " | Active: " + root.currentLayoutName);
+                //     + root.layoutCodes.join(", ") + " | Active: " + root.currentLayoutName
+                //     + " | Keyboard: " + root.mainKeyboardName);
             }
         }
     }
@@ -96,23 +164,23 @@ Singleton {
         target: Hyprland
         function onRawEvent(event) {
             if (event.name === "activelayout") {
-                if (root.needsLayoutRefresh) {
-                    root.needsLayoutRefresh = false;
-                    fetchLayoutsProc.running = true;
-                }
+                // Data is "<keyboard name>,<layout name>"
+                const dataString = event.data ?? "";
+                const separatorIndex = dataString.indexOf(",");
+                if (separatorIndex < 0)
+                    return;
+                const deviceName = dataString.substring(0, separatorIndex);
+                const layoutName = dataString.substring(separatorIndex + 1);
 
-                // If there's only one layout, the updated layout is always the same
-                if (root.layoutCodes.length <= 1) return;
+                // Other devices may be in another group entirely; only the active one counts
+                if (root.mainKeyboardName === "" || deviceName === root.mainKeyboardName)
+                    root.setLayoutName(layoutName);
 
-                // Update when layout might have changed
-                const dataString = event.data;
-                root.currentLayoutName = dataString.substring(dataString.indexOf(",") + 1);
-
-                // Update layout for on-screen keyboard (osk)
-                Config.options.osk.layout = root.currentLayoutName.split(" (")[0];
-            } else if (event.name == "configreloaded") {
-                // Mark layout code list to be updated when config is reloaded
-                root.needsLayoutRefresh = true;
+                // Switching also moves `main` around, so re-check who is active now
+                root.refreshLayouts();
+            } else if (event.name === "configreloaded") {
+                // Layout list and per-device groups are reapplied on reload
+                root.refreshLayouts();
             }
         }
     }

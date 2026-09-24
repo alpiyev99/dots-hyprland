@@ -287,7 +287,7 @@ Item { // Player instance
                         implicitHeight: size
                         downAction: () => root.player.togglePlaying();
 
-                        buttonRadius: root.player?.isPlaying ? Appearance?.rounding.normal : size / 2
+                        buttonRadius: root.player?.isPlaying ? size * (Appearance?.rounding?.proportionalFactor ?? 0.4) : size / 2
                         colBackground: root.player?.isPlaying ? blendedColors.colPrimary : blendedColors.colSecondaryContainer
                         colBackgroundHover: root.player?.isPlaying ? blendedColors.colPrimaryHover : blendedColors.colSecondaryContainerHover
                         colRipple: root.player?.isPlaying ? blendedColors.colPrimaryActive : blendedColors.colSecondaryContainerActive

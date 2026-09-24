@@ -28,17 +28,21 @@ Variants {
         required property var modelData
 
         // Hide when fullscreen
-        property list<HyprlandWorkspace> workspacesForMonitor: Hyprland.workspaces.values.filter(workspace => workspace.monitor && workspace.monitor.name == monitor.name)
+        readonly property string monitorName: monitorData?.name ?? monitor?.name ?? modelData?.name ?? ""
+        property list<HyprlandWorkspace> workspacesForMonitor: Hyprland.workspaces.values.filter(workspace => monitorName !== "" && workspace.monitor && workspace.monitor.name == monitorName)
         property var activeWorkspaceWithFullscreen: workspacesForMonitor.filter(workspace => ((workspace.toplevels.values.filter(window => window.wayland?.fullscreen)[0] != undefined) && workspace.active))[0]
         visible: GlobalStates.screenLocked || (!(activeWorkspaceWithFullscreen != undefined)) || !Config?.options.background.hideWhenFullscreen
 
         // Workspaces
         property HyprlandMonitor monitor: Hyprland.monitorFor(modelData)
-        property list<var> relevantWindows: HyprlandData.windowList.filter(win => win.monitor == monitor?.id && win.workspace.id >= 0).sort((a, b) => a.workspace.id - b.workspace.id)
-        property int firstWorkspaceId: relevantWindows[0]?.workspace.id || 1
-        property int lastWorkspaceId: relevantWindows[relevantWindows.length - 1]?.workspace.id || 10
+        readonly property var monitorData: HyprlandData.monitors.find(m => m.id === bgRoot.monitor?.id) ?? HyprlandData.monitors.find(m => m.name === bgRoot.monitor?.name) ?? HyprlandData.monitors.find(m => m.name === modelData?.name)
+        property list<var> relevantWindows: HyprlandData.windowList.filter(win => win.monitor == monitor?.id && win.workspace.id >= 0).sort((a, b) => HyprlandData.toLocalWorkspaceId(a.workspace.id) - HyprlandData.toLocalWorkspaceId(b.workspace.id))
+        property int localActiveWorkspaceId: HyprlandData.toLocalWorkspaceId(monitorData?.activeWorkspace?.id ?? monitor?.activeWorkspace?.id ?? 1)
+        property int firstWorkspaceId: relevantWindows.length > 0 ? HyprlandData.toLocalWorkspaceId(relevantWindows[0].workspace.id) : 1
+        property int lastWorkspaceId: relevantWindows.length > 0 ? Math.max.apply(null, relevantWindows.map(win => HyprlandData.toLocalWorkspaceId(win.workspace.id))) : 10
+        property int highestWorkspaceId: Math.max(lastWorkspaceId, localActiveWorkspaceId, 1)
         property int workspaceChunkSize: Config?.options.bar.workspaces.shown ?? 10
-        property int totalWorkspaces: Math.ceil(lastWorkspaceId / workspaceChunkSize) * workspaceChunkSize
+        property int totalWorkspaces: Math.ceil(highestWorkspaceId / workspaceChunkSize) * workspaceChunkSize
         // Wallpaper
         property bool wallpaperIsVideo: Config.options.background.wallpaperPath.endsWith(".mp4") || Config.options.background.wallpaperPath.endsWith(".webm") || Config.options.background.wallpaperPath.endsWith(".mkv") || Config.options.background.wallpaperPath.endsWith(".avi") || Config.options.background.wallpaperPath.endsWith(".mov")
         property string wallpaperPath: wallpaperIsVideo ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
@@ -48,15 +52,17 @@ Variants {
             const sensitiveNetwork = (CF.StringUtils.stringListContainsSubstring(Network.networkName.toLowerCase(), Config.options.workSafety.triggerCondition.networkNameKeywords));
             return enabled && sensitiveWallpaper && sensitiveNetwork;
         }
-        readonly property real parallaxRation: Config.options.background.parallax.workspaceZoom
-        property real minSuitableScale: 1 // Some reasonable init, to be updated
-        property real effectiveWallpaperScale: minSuitableScale * parallaxRation
-        property int wallpaperWidth: modelData.width // Some reasonable init value, to be updated
-        property int wallpaperHeight: modelData.height // Some reasonable init value, to be updated
+        readonly property real parallaxRation: 1.1
+        readonly property real additionalScaleFactor: Config.options.background.parallax.workspaceZoom
+        property real effectiveWallpaperScale: 1 // Some reasonable init value, to be updated
+        property int wallpaperWidth: modelData?.width ?? 1 // Some reasonable init value, to be updated
+        property int wallpaperHeight: modelData?.height ?? 1 // Some reasonable init value, to be updated
+        readonly property int screenWidth: bgRoot.screen?.width ?? modelData?.width ?? 1
+        readonly property int screenHeight: bgRoot.screen?.height ?? modelData?.height ?? 1
         property real scaledWallpaperWidth: wallpaperWidth * effectiveWallpaperScale
         property real scaledWallpaperHeight: wallpaperHeight * effectiveWallpaperScale
-        property real parallaxTotalPixelsX: Math.max(0, scaledWallpaperWidth - screen.width)
-        property real parallaxTotalPixelsY: Math.max(0, scaledWallpaperHeight - screen.height)
+        property real parallaxTotalPixelsX: Math.max(0, scaledWallpaperWidth - screenWidth)
+        property real parallaxTotalPixelsY: Math.max(0, scaledWallpaperHeight - screenHeight)
         readonly property bool verticalParallax: (Config.options.background.parallax.autoVertical && wallpaperHeight > wallpaperWidth) || Config.options.background.parallax.vertical
         // Colors
         property bool shouldBlur: (GlobalStates.screenLocked && Config.options.lock.blur.enable)
@@ -111,7 +117,7 @@ Variants {
                 onStreamFinished: {
                     const output = wallpaperSizeOutputCollector.text;
                     const [width, height] = output.split(" ").map(Number);
-                    const [screenWidth, screenHeight] = [bgRoot.screen.width, bgRoot.screen.height];
+                    const [screenWidth, screenHeight] = [bgRoot.screenWidth, bgRoot.screenHeight];
                     bgRoot.wallpaperWidth = width;
                     bgRoot.wallpaperHeight = height;
 
@@ -119,7 +125,8 @@ Variants {
                     // Small picture; scale > 1; will zoom in the picture
                     // Big picture; scale < 1; will zoom out the picture
                     // Choose max number so every side will fit
-                    bgRoot.minSuitableScale = Math.max(screenWidth / width, screenHeight / height);
+                    const minSuitableScale = Math.max(screenWidth / width, screenHeight / height);
+                    bgRoot.effectiveWallpaperScale = minSuitableScale * bgRoot.additionalScaleFactor * bgRoot.parallaxRation;
                 }
             }
         }
@@ -135,7 +142,7 @@ Variants {
                 cache: false
                 smooth: false
 
-                property int workspaceIndex: (bgRoot.monitor.activeWorkspace?.id ?? 1) - 1
+                property int workspaceIndex: bgRoot.localActiveWorkspaceId - 1
                 property real middleFraction: 0.5
                 property real fraction: {
                     // 0 - start of the picture
@@ -166,16 +173,16 @@ Variants {
                 }
 
                 x: {
-                    if (bgRoot.screen.width > width) {
+                    if (bgRoot.screenWidth > bgRoot.scaledWallpaperWidth) {
                         // Center the picture
-                        return (bgRoot.screen.width - width) / 2;
+                        return (bgRoot.screenWidth - bgRoot.scaledWallpaperWidth) / 2;
                     }
                     return - bgRoot.parallaxTotalPixelsX * usedFractionX;
                 }
                 y: {
-                    if (bgRoot.screen.height > height) {
+                    if (bgRoot.screenHeight > bgRoot.scaledWallpaperHeight) {
                         // Center the picture
-                        return (bgRoot.screen.height - height) / 2;
+                        return (bgRoot.screenHeight - bgRoot.scaledWallpaperHeight) / 2;
                     }
                     return - bgRoot.parallaxTotalPixelsY * usedFractionY;
                 }
@@ -193,6 +200,10 @@ Variants {
                         duration: 600
                         easing.type: Easing.OutCubic
                     }
+                }
+                sourceSize {
+                    width: bgRoot.scaledWallpaperWidth
+                    height: bgRoot.scaledWallpaperHeight
                 }
                 width: bgRoot.scaledWallpaperWidth
                 height: bgRoot.scaledWallpaperHeight
@@ -230,10 +241,10 @@ Variants {
                 height: parent.height
                 readonly property real parallaxFactor: {
                     var f = Config.options.background.parallax.widgetsFactor;
-                    return f / bgRoot.parallaxRation;
+                    return f / Config.options.background.parallax.workspaceZoom;
                 }
-                readonly property real baseWallpaperOffsetX: (bgRoot.screen.width - wallpaper.width) / 2
-                readonly property real baseWallpaperOffsetY: (bgRoot.screen.height - wallpaper.height) / 2
+                readonly property real baseWallpaperOffsetX: (bgRoot.screen.width - bgRoot.scaledWallpaperWidth) / 2
+                readonly property real baseWallpaperOffsetY: (bgRoot.screen.height - bgRoot.scaledWallpaperHeight) / 2
                 readonly property real wallpaperTotalOffsetX: wallpaper.x - baseWallpaperOffsetX
                 readonly property real wallpaperTotalOffsetY: wallpaper.y - baseWallpaperOffsetY
                 readonly property bool locked: GlobalStates.screenLocked

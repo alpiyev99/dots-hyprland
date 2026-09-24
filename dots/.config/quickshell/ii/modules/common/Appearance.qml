@@ -209,6 +209,10 @@ Singleton {
         property int full: 9999
         property int screenRounding: large
         property int windowRounding: 18
+        // Доля от размера кнопки, используемая как радиус скругления.
+        // 0.4 = радиус равен 40% меньшей стороны кнопки (по умолчанию совпадает со старым видом).
+        // Меняй это одно число, чтобы сделать все кнопки острее (меньше) или круглее (до 0.5 = «таблетка»).
+        property real proportionalFactor: 0.4
     }
 
     font: QtObject {

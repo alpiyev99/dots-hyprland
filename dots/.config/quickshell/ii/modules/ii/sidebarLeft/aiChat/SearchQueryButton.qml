@@ -14,7 +14,6 @@ RippleButton {
     implicitHeight: 30
     leftPadding: 6
     rightPadding: 10
-    buttonRadius: Appearance.rounding.verysmall
     colBackground: Appearance.colors.colSurfaceContainerHighest
     colBackgroundHover: Appearance.colors.colSurfaceContainerHighestHover
     colRipple: Appearance.colors.colSurfaceContainerHighestActive

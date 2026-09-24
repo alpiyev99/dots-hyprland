@@ -443,7 +443,6 @@ Item {
                     Layout.rightMargin: 5
                     implicitWidth: 40
                     implicitHeight: 40
-                    buttonRadius: Appearance.rounding.small
                     enabled: tagInputField.text.length > 0
                     toggled: enabled
 

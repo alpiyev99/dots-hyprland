@@ -1,0 +1,10 @@
+[Unit]
+Description=Restore and persist external monitor brightness via DDC/CI
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/hypr/.env
+ExecStartPre=/usr/bin/sleep 10
+ExecStart=%h/.local/bin/hypr-brightness watch 1500
+Restart=always
+RestartSec=3

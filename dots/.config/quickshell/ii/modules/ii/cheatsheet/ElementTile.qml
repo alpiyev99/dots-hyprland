@@ -10,7 +10,6 @@ RippleButton {
     implicitHeight: 70
     implicitWidth: 70
     colBackground: Appearance.colors.colLayer2
-    buttonRadius: Appearance.rounding.small
 
     Rectangle {
         anchors {

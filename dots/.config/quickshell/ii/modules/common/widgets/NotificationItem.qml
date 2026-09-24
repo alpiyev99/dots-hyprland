@@ -69,10 +69,13 @@ Item { // Notification item area
         interactive: expanded
         automaticallyReset: false
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+        property bool swiped: false // The release that precedes this click ended a swipe
 
         onClicked: (mouse) => {
             if (mouse.button === Qt.MiddleButton) {
                 root.destroyWithAnimation();
+            } else if (mouse.button === Qt.LeftButton && !swiped) {
+                Notifications.invokeDefaultAction(root.notificationObject.notificationId);
             }
         }
 
@@ -87,6 +90,7 @@ Item { // Notification item area
         }
 
         onDragReleased: (diffX, diffY) => {
+            swiped = Math.abs(diffX) > 8 || Math.abs(diffY) > 8;
             if (Math.abs(diffX) > root.dragConfirmThreshold)
                 root.destroyWithAnimation(diffX < 0);
             else 
@@ -168,13 +172,16 @@ Item { // Notification item area
                         animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                     }
                     font.pixelSize: root.fontSize
-                    color: Appearance.colors.colSubtext
+                    color: Appearance.m3colors.m3onSurface
                     elide: Text.ElideRight
                     wrapMode: Text.Wrap // Needed for proper eliding????
                     maximumLineCount: 1
                     textFormat: Text.StyledText
                     text: {
-                        return NotificationUtils.processNotificationBody(notificationObject.body, notificationObject.appName || notificationObject.summary).replace(/\n/g, "<br/>")
+                        // One line is shown: lay out only the beginning of the body, not all of it
+                        const body = NotificationUtils.processNotificationBody(notificationObject.body, notificationObject.appName || notificationObject.summary);
+                        const firstLine = body.split("\n").find((line) => line.trim().length > 0) ?? "";
+                        return firstLine.length > 300 ? firstLine.slice(0, 300).replace(/<[^>]*$/, "") : firstLine;
                     }
                 }
             }
@@ -192,11 +199,13 @@ Item { // Notification item area
                     }
                     Layout.fillWidth: true
                     font.pixelSize: root.fontSize
-                    color: Appearance.colors.colSubtext
+                    color: Appearance.m3colors.m3onSurface
                     wrapMode: Text.Wrap
                     elide: Text.ElideRight
                     textFormat: Text.RichText
                     text: {
+                        // Laid out only while shown: a long rich-text body is expensive and every item has one
+                        if (!root.expanded) return "";
                         return `<style>img{max-width:${expandedContentColumn.width}px;}</style>` + 
                             `${NotificationUtils.processNotificationBody(notificationObject.body, notificationObject.appName || notificationObject.summary).replace(/\n/g, "<br/>")}`
                     }
@@ -270,7 +279,7 @@ Item { // Notification item area
 
                             Repeater {
                                 id: actionRepeater
-                                model: notificationObject.actions
+                                model: notificationObject.actions.filter((action) => action.identifier !== "default") // "default" is the click on the notification itself
                                 NotificationActionButton {
                                     id: notifAction
                                     required property var modelData

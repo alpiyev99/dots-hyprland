@@ -33,8 +33,10 @@ Singleton {
         Quickshell.execDetached(["bash", "-c", `${Config.options.apps.taskManager}`]);
     }
 
+    // Через врапер: Bitwarden держит memfd_secret, из-за которого ядро запрещает
+    // гибернацию целиком, а logind отказывает ещё до systemd-hibernate.service
     function hibernate() {
-        Quickshell.execDetached(["bash", "-c", `systemctl hibernate || loginctl hibernate`]);
+        Quickshell.execDetached(["bash", "-c", `~/.config/hypr/custom/scripts/hibernate-safe.sh`]);
     }
 
     function poweroff() {

@@ -43,7 +43,7 @@ FooterRectangle {
 
         onClicked: {
             GlobalStates.sidebarLeftOpen = false;
-            Quickshell.execDetached(["qs", "-p", Quickshell.shellPath("settings.qml")]);
+            Quickshell.execDetached(["bash", Quickshell.shellPath("scripts/launch_settings.sh"), Quickshell.shellPath("settings.qml")]);
         }
 
         contentItem: FluentIcon {

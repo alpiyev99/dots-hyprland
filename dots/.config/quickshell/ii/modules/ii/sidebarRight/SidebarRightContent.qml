@@ -280,7 +280,7 @@ Item {
                 buttonIcon: "settings"
                 onClicked: {
                     GlobalStates.sidebarRightOpen = false;
-                    Quickshell.execDetached(["qs", "-p", root.settingsQmlPath]);
+                    Quickshell.execDetached(["bash", Quickshell.shellPath("scripts/launch_settings.sh"), root.settingsQmlPath]);
                 }
                 StyledToolTip {
                     text: Translation.tr("Settings")

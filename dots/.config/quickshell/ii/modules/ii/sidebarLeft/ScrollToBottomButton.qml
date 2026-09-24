@@ -30,7 +30,6 @@ RippleButton {
     colBackground: Appearance.colors.colSecondary
     colBackgroundHover: Appearance.colors.colSecondaryHover
     colRipple: Appearance.colors.colSecondaryActive
-    buttonRadius: Appearance.rounding.verysmall
 
     downAction: () => {
         target.positionViewAtEnd()
