@@ -6,7 +6,9 @@ repos = [
   "sdegler/hyprland",
   "deltacopy/darkly",
   "alternateved/eza",
-  "atim/starship"
+  "atim/starship",
+  # alpiyev: walker + elephant (launcher backend, custom/execs.lua)
+  "errornointernet/walker"
 ]
 
 # Fedora dependencies list
@@ -211,3 +213,19 @@ packages = [
   "unzip"
 ]
 install_opts = ["--setopt=install_weak_deps=False"]
+
+# alpiyev: extras for this fork (kitty terminal, 3D overview, launcher, hyprwssync build)
+[groups.alpiyev]
+packages = [
+  "kitty",
+  "qt6-qtquick3d",
+  "walker",
+  "elephant",
+  "rofi",
+  "cliphist",
+  "hyprland-devel",
+  "cmake",
+  "gcc-c++",
+  "pkgconf-pkg-config",
+  "git"
+]

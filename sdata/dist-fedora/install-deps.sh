@@ -71,8 +71,14 @@ for copr in ${copr_repos_array[@]}; do
 done
 
 # Init local repo with prebuilt rpms
-showfun init_local_repo
-v init_local_repo
+# alpiyev: those rpms are x86_64 only; on aarch64 (Asahi) quickshell-git comes from the
+# errornointernet/quickshell COPR and matugen from sdegler/hyprland (both build aarch64).
+if [[ "$(uname -m)" == "x86_64" ]]; then
+  showfun init_local_repo
+  v init_local_repo
+else
+  v sudo dnf copr enable errornointernet/quickshell -y
+fi
 
 # Install packages from toml file
 deps_data=$(yq -o=j '.' "$deps_data_file")
@@ -84,7 +90,7 @@ while IFS= read -r deps_list_key; do
   install_opts=$(echo $deps_data | yq ".groups.\"$deps_list_key\" | select(has(\"install_opts\")) | .install_opts[]")
   package_list=$(echo $deps_data | yq ".groups.\"$deps_list_key\".packages | unique | .[]")
 
-  if [[ $deps_list_key == 'illogical-impulse' ]]; then
+  if [[ $deps_list_key == 'illogical-impulse' && "$(uname -m)" == "x86_64" ]]; then
       install_opts="$install_opts --repofrompath=illogical-impulse,file://$HOME/.cache/illogical-impulse-repo --nogpgcheck"
   fi
 

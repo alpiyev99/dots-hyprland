@@ -212,6 +212,10 @@ case "${INSTALL_FIRSTRUN}" in
 esac
 
 
+# alpiyev: hypr and quickshell are symlinks into this repo (4.alpiyev.sh), never copied over
+SKIP_HYPRLAND=true
+SKIP_QUICKSHELL=true
+
 showfun auto_update_git_submodule
 v auto_update_git_submodule
 

@@ -7,6 +7,9 @@ Idempotent installation for dotfiles.
 
 Options for install:
   -h, --help                Print this help message and exit
+      --host <name>         (alpiyev) Machine profile: desktop | asahi (default: autodetect)
+      --skip-plugin         (alpiyev) Do not build the hyprwssync plugin
+      --skip-zed            (alpiyev) Do not install Zed
   -f, --force               (Dangerous) Force mode without any confirm
   -F, --fisrtrun            Act like it is the first run
   -c, --clean               Clean the build cache first
@@ -47,7 +50,7 @@ cleancache(){
 # `man getopt` to see more
 para=$(getopt \
   -o hfFk:cs \
-  -l help,force,firstrun,fontset:,clean,skip-allgreeting,skip-alldeps,skip-allsetups,skip-allfiles,ignore-outdate,skip-sysupdate,skip-plasmaintg,skip-backup,skip-quickshell,skip-fish,skip-hyprland,skip-hyprland-entry,skip-fontconfig,skip-miscconf,core,exp-files,via-nix \
+  -l help,force,firstrun,fontset:,clean,skip-allgreeting,skip-alldeps,skip-allsetups,skip-allfiles,ignore-outdate,skip-sysupdate,skip-plasmaintg,skip-backup,skip-quickshell,skip-fish,skip-hyprland,skip-hyprland-entry,skip-fontconfig,skip-miscconf,core,exp-files,via-nix,host:,skip-plugin,skip-zed \
   -n "$0" -- "$@")
 [ $? != 0 ] && echo "$0: Error when getopt, please recheck parameters." && exit 1
 #####################################################################################
@@ -85,6 +88,9 @@ while true ; do
     --skip-hyprland-entry) SKIP_HYPRLAND_ENTRY=true;shift;;
     --skip-fish) SKIP_FISH=true;shift;;
     --skip-quickshell) SKIP_QUICKSHELL=true;shift;;
+    --host) ALPIYEV_HOST="$2";shift 2;;
+    --skip-plugin) ALPIYEV_SKIP_PLUGIN=true;shift;;
+    --skip-zed) ALPIYEV_SKIP_ZED=true;shift;;
     --skip-fontconfig) SKIP_FONTCONFIG=true;shift;;
     --skip-miscconf) SKIP_MISCCONF=true;shift;;
     --core) SKIP_PLASMAINTG=true;SKIP_FISH=true;SKIP_FONTCONFIG=true;SKIP_MISCCONF=true;shift;;

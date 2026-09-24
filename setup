@@ -54,7 +54,7 @@ case $1 in
     SUBCMD_DIR=./sdata/subcmd-$1
     shift;;
   # Correct subcommand but not using ./sdata/subcmd-$1
-  install-deps|install-setups|install-files)
+  install-deps|install-setups|install-files|install-host)
     SUBCMD_NAME=$1
     SUBCMD_DIR=./sdata/subcmd-install
     shift;;
@@ -86,7 +86,11 @@ case ${SUBCMD_NAME} in
     fi
     if [[ "${SKIP_ALLFILES}" != true ]]; then
       source ${SUBCMD_DIR}/3.files.sh
+      source ${SUBCMD_DIR}/4.alpiyev.sh
     fi
+    ;;
+  install-host)
+    source ${SUBCMD_DIR}/4.alpiyev.sh
     ;;
   install-deps)
     for function in ${print_os_group_id_functions[@]}; do
@@ -121,6 +125,7 @@ case ${SUBCMD_NAME} in
     pause
     if [[ "${SKIP_ALLFILES}" != true ]]; then
       source ${SUBCMD_DIR}/3.files.sh
+      source ${SUBCMD_DIR}/4.alpiyev.sh
     fi
     ;;
   *)
