@@ -58,7 +58,7 @@ esac
 v sudo dnf versionlock delete quickshell-git 2>/dev/null
 
 # Install yq for parsing config files
-v sudo dnf install yq -y
+v sudo dnf install yq jq dnf-plugins-core -y # alpiyev: jq is not in minimal images (COPR loop below needs it)
 
 # Install development tools
 r v sudo dnf install createrepo_c -y
