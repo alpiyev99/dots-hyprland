@@ -124,5 +124,7 @@ fi
 export MACHINE_ARCH=$(uname -m)
 case "${MACHINE_ARCH}" in
   "x86_64") true;;
+  # alpiyev: Fedora on aarch64 (Asahi) is handled by dist-fedora/install-deps.sh
+  "aarch64") [[ "$OS_GROUP_ID" == "fedora" ]] || print_os_group_id_functions+=(print_os_group_id_architecture);;
   *) print_os_group_id_functions+=(print_os_group_id_architecture);;
 esac
